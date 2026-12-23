@@ -1,0 +1,50 @@
+# Pre-rendered cmus theme — uses ANSI 0..15 indices to inherit kitty palette cleanly
+# Active palette snapshot: bg=#1b1924 fg=#d8d2e1 accent=#b39bc8 alt=#8ebbc4
+
+set color_cmdline_bg=default
+set color_cmdline_fg=default
+set color_cmdline_attr=default
+
+set color_error=1
+set color_info=2
+set color_separator=8
+
+set color_statusline_bg=6
+set color_statusline_fg=0
+set color_statusline_attr=default
+
+set color_titleline_bg=5
+set color_titleline_fg=0
+set color_titleline_attr=bold
+
+set color_trackwin_album_bg=default
+set color_trackwin_album_fg=5
+set color_trackwin_album_attr=bold
+
+set color_win_bg=default
+set color_win_fg=default
+set color_win_attr=default
+
+set color_win_cur=3
+set color_win_cur_attr=bold
+set color_win_cur_sel_bg=5
+set color_win_cur_sel_fg=0
+set color_win_cur_sel_attr=bold
+
+set color_win_dir=4
+
+set color_win_inactive_cur_sel_bg=8
+set color_win_inactive_cur_sel_fg=0
+set color_win_inactive_cur_sel_attr=default
+
+set color_win_inactive_sel_bg=8
+set color_win_inactive_sel_fg=0
+set color_win_inactive_sel_attr=default
+
+set color_win_sel_bg=6
+set color_win_sel_fg=0
+set color_win_sel_attr=default
+
+set color_win_title_bg=5
+set color_win_title_fg=0
+set color_win_title_attr=bold

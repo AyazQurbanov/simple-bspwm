@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Compact sharp rofi power menu (0px corners, calm lowercase)
+set -euo pipefail
+
+if ! command -v rofi >/dev/null 2>&1; then
+    echo "power-menu: rofi is not installed" >&2
+    exit 1
+fi
+
+choice="$(
+    printf '%s\n' "lock" "logout" "suspend" "reboot" "poweroff" | \
+    rofi -dmenu -i -p "power" \
+        -theme-str 'window { width: 260px; } listview { lines: 5; }'
+)" || exit 0
+
+[ -z "$choice" ] && exit 0
+
+lock_screen() {
+    if [ -x "$HOME/.local/bin/lock-screen" ]; then
+        "$HOME/.local/bin/lock-screen"
+        return 0
+    fi
+
+    local bg_hex="1b1924"
+    local cache_colors="${XDG_CACHE_HOME:-$HOME/.cache}/rice/colors.sh"
+    if [ -r "$cache_colors" ]; then
+        # shellcheck source=/dev/null
+        . "$cache_colors"
+        bg_hex="${BG#\#}"
+    fi
+
+    if command -v i3lock >/dev/null 2>&1; then
+        i3lock -c "$bg_hex"
+    elif command -v betterlockscreen >/dev/null 2>&1; then
+        betterlockscreen -l
+    elif command -v dm-tool >/dev/null 2>&1; then
+        dm-tool lock
+    elif command -v loginctl >/dev/null 2>&1; then
+        loginctl lock-session
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "rice" -u normal "power-menu" "no screen locker found (install i3lock-color)"
+    fi
+}
+
+case "$choice" in
+    lock)
+        lock_screen
+        ;;
+    logout)
+        if command -v bspc >/dev/null 2>&1; then
+            bspc quit
+        else
+            loginctl terminate-session "${XDG_SESSION_ID:-self}"
+        fi
+        ;;
+    suspend)
+        systemctl suspend
+        ;;
+    reboot)
+        systemctl reboot
+        ;;
+    poweroff)
+        systemctl poweroff
+        ;;
+esac

@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Minimalist dark matte lock screen (0px sharp bar indicator, dynamic wallust palette)
+# Requires: i3lock-color (AUR) for full bar/clock/layout UI; gracefully falls back to stock i3lock.
+set -euo pipefail
+
+NOFORK=0
+USE_WALLPAPER=0
+
+usage() {
+    cat <<'EOF'
+Usage: lock-screen [OPTIONS]
+
+Options:
+  -n, --nofork      Stay in foreground until unlocked (used by xss-lock on suspend)
+  -w, --wallpaper   Show current wallpaper behind the lock bar instead of matte BG
+  -h, --help        Show this help message
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -n|--nofork)
+            NOFORK=1
+            ;;
+        -w|--wallpaper)
+            USE_WALLPAPER=1
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "lock-screen: unknown option: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+# Avoid spawning duplicate lockers
+if pgrep -u "$UID" -x i3lock >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Curated default-purple fallback tokens (overridden dynamically by wallust cache)
+BG='#1b1924'
+SURFACE='#23202e'
+SURFACE_HI='#2d293b'
+BORDER_DIM='#373247'
+FG='#d8d2e1'
+MUTED='#8f87a0'
+ACCENT='#b39bc8'
+ACCENT_ALT='#8ebbc4'
+URGENT='#c48292'
+WARN='#d6be96'
+
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rice"
+CACHE_COLORS="$STATE_DIR/colors.sh"
+if [ -r "$CACHE_COLORS" ]; then
+    # shellcheck source=/dev/null
+    . "$CACHE_COLORS"
+fi
+
+strip_hash() {
+    printf '%s' "${1#\#}"
+}
+
+C_BG="$(strip_hash "$BG")"
+C_BORDER="$(strip_hash "$BORDER_DIM")"
+C_FG="$(strip_hash "$FG")"
+C_MUTED="$(strip_hash "$MUTED")"
+C_ACCENT="$(strip_hash "$ACCENT")"
+C_ALT="$(strip_hash "$ACCENT_ALT")"
+C_URGENT="$(strip_hash "$URGENT")"
+C_WARN="$(strip_hash "$WARN")"
+
+if ! command -v i3lock >/dev/null 2>&1; then
+    if command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        notify-send -a "rice" -u normal "lock-screen" "install i3lock-color (AUR): yay -S i3lock-color"
+    fi
+    echo "lock-screen: i3lock / i3lock-color not installed" >&2
+    exit 1
+fi
+
+# Pause notifications while locked so private alerts do not appear on screen
+DUNST_PAUSED=0
+cleanup() {
+    if [ "$DUNST_PAUSED" -eq 1 ] && command -v dunstctl >/dev/null 2>&1; then
+        dunstctl set-paused false 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+if command -v dunstctl >/dev/null 2>&1 && pgrep -u "$UID" -x dunst >/dev/null 2>&1; then
+    if [ "$(dunstctl is-paused 2>/dev/null || echo true)" = "false" ]; then
+        dunstctl set-paused true 2>/dev/null || true
+        DUNST_PAUSED=1
+    fi
+fi
+
+# Check whether installed i3lock is i3lock-color (supports --bar-indicator)
+if i3lock --help 2>&1 | grep -q -- '--bar-indicator'; then
+    args=(
+        --nofork
+        --ignore-empty-password
+        --show-failed-attempts
+        --color="${C_BG}"
+        --clock
+        --force-clock
+        --bar-indicator
+        --bar-orientation=horizontal
+        --bar-pos="x+w/2-210:y+h/2+12"
+        --bar-total-width=420
+        --bar-base-width=3
+        --bar-max-height=14
+        --bar-count=28
+        --bar-step=4
+        --bar-periodic-step=2
+        --bar-direction=0
+        --bar-color="${C_BORDER}ff"
+        --keyhl-color="${C_ACCENT}ff"
+        --bshl-color="${C_WARN}ff"
+        --ringver-color="${C_ALT}ff"
+        --ringwrong-color="${C_URGENT}ff"
+        --time-str="%H:%M"
+        --time-font="Liberation Mono"
+        --time-size=72
+        --time-color="${C_FG}ff"
+        --time-pos="x+w/2:y+h/2-58"
+        --time-align=0
+        --date-str="%a %d %b"
+        --date-font="Liberation Mono"
+        --date-size=16
+        --date-color="${C_MUTED}ff"
+        --date-pos="x+w/2:y+h/2-22"
+        --date-align=0
+        --verif-text="verifying..."
+        --verif-font="Liberation Mono"
+        --verif-size=13
+        --verif-color="${C_ALT}ff"
+        --verif-pos="x+w/2:y+h/2+46"
+        --verif-align=0
+        --wrong-text="wrong password"
+        --wrong-font="Liberation Mono"
+        --wrong-size=13
+        --wrong-color="${C_URGENT}ff"
+        --wrong-pos="x+w/2:y+h/2+46"
+        --wrong-align=0
+        --noinput-text="empty"
+        --lock-text="locking..."
+        --lockfailed-text="lock failed"
+        --keylayout 2
+        --layout-font="Liberation Mono"
+        --layout-size=13
+        --layout-color="${C_MUTED}ff"
+        --layout-pos="x+w/2:y+h/2+76"
+        --layout-align=0
+    )
+
+    if [ "$USE_WALLPAPER" -eq 1 ] && [ -f "$STATE_DIR/current-wallpaper" ]; then
+        wall="$(head -n 1 "$STATE_DIR/current-wallpaper" 2>/dev/null || true)"
+        if [ -n "$wall" ] && [ -s "$wall" ]; then
+            args+=(-i "$wall" --fill)
+        fi
+    fi
+
+    if [ "$NOFORK" -eq 1 ]; then
+        i3lock "${args[@]}"
+    else
+        i3lock "${args[@]}" &
+        wait "$!" || true
+    fi
+else
+    # Fallback for stock i3lock (solid matte theme background)
+    i3lock --nofork --color="$C_BG"
+fi

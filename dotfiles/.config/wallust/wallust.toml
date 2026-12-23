@@ -1,0 +1,19 @@
+# Wallust v3 configuration — EndeavourOS bspwm minimalist matte rice
+# Docs: https://explosion-meta.codeberg.page/wallust/
+
+backend = "resized"        # Fast and stable for photos & paintings (alternatives: "wal", "kmeans")
+color_space = "lchansi"    # Balanced perceptual hues mapped cleanly to ANSI roles
+palette = "softdark16"     # Matte dark tinted background (switch to "dark16" for deeper canvas)
+threshold = 18             # Avoid collapsing muted wallpapers into monochrome gray
+check_contrast = true      # Protects text readability on pale or vibrant wallpapers
+
+[templates]
+colors_sh = { template = "colors.sh", target = "~/.cache/rice/colors.sh" }
+xresources = { template = "Xresources", target = "~/.Xresources" }
+polybar = { template = "polybar-colors.ini", target = "~/.config/polybar/colors.ini" }
+kitty = { template = "kitty-colors.conf", target = "~/.config/kitty/colors.conf" }
+rofi = { template = "rofi-colors.rasi", target = "~/.config/rofi/colors.rasi" }
+dunst = { template = "dunstrc", target = "~/.config/dunst/dunstrc" }
+gtk_colors = { template = "gtk-colors.css", target = "~/.config/gtk-3.0/colors.css" }
+gtk4_colors = { template = "gtk-colors.css", target = "~/.config/gtk-4.0/colors.css" }
+cmus = { template = "cmus-dynamic.theme", target = "~/.config/cmus/dynamic.theme" }

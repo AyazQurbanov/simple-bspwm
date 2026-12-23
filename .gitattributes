@@ -1,0 +1,24 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.conf text eol=lf
+*.ini text eol=lf
+*.rasi text eol=lf
+*.toml text eol=lf
+*.css text eol=lf
+*.theme text eol=lf
+*.json text eol=lf
+*.jsonc text eol=lf
+*.desktop text eol=lf
+bspwmrc text eol=lf
+sxhkdrc text eol=lf
+dunstrc text eol=lf
+Xresources text eol=lf
+.Xresources text eol=lf
+set-wall text eol=lf
+apply-theme text eol=lf
+power-menu text eol=lf
+lock-screen text eol=lf
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary

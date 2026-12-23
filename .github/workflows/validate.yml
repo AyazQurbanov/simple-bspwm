@@ -1,0 +1,29 @@
+name: Validate Rice
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  static-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run static & security validator
+        run: python3 scripts/validate_rice.py .
+
+      - name: Check bash syntax on all scripts
+        run: |
+          bash -n \
+            install.sh \
+            grub/install-grub-theme.sh \
+            dotfiles/.config/bspwm/bspwmrc \
+            dotfiles/.config/polybar/launch.sh \
+            dotfiles/.local/bin/set-wall \
+            dotfiles/.local/bin/apply-theme \
+            dotfiles/.local/bin/power-menu \
+            dotfiles/.local/bin/lock-screen

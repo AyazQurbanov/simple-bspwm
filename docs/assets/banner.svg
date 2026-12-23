@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-label="simple-bspwm — EndeavourOS minimalist matte rice">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer matte plum-slate canvas (0px corners) -->
+  <rect x="0" y="0" width="1280" height="280" fill="#1b1924"/>
+  <rect x="0" y="24" width="1280" height="256" fill="url(#grid)"/>
+
+  <!-- Simulated 24px Polybar header strip -->
+  <rect x="0" y="0" width="1280" height="24" fill="#23202e"/>
+  <line x1="0" y1="24.5" x2="1280" y2="24.5" stroke="#373247" stroke-width="1"/>
+
+  <!-- Left workspaces on 24px bar -->
+  <rect x="12" y="0" width="24" height="24" fill="#b39bc8"/>
+  <g font-family="Liberation Mono, IBM Plex Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12">
+    <text x="24" y="16" fill="#1b1924" text-anchor="middle" font-weight="700">1</text>
+    <text x="48" y="16" fill="#d8d2e1" text-anchor="middle">2</text>
+    <text x="72" y="16" fill="#d8d2e1" text-anchor="middle">3</text>
+    <text x="96" y="16" fill="#8f87a0" text-anchor="middle">4</text>
+    <text x="120" y="16" fill="#8f87a0" text-anchor="middle">5</text>
+    <text x="142" y="16" fill="#8f87a0">|</text>
+    <text x="158" y="16" fill="#d8d2e1">term — ~/simple-bspwm</text>
+
+    <!-- Right status modules -->
+    <text x="1264" y="16" fill="#d8d2e1" text-anchor="end">en  <tspan fill="#8f87a0">|</tspan>  vol 65%  <tspan fill="#8f87a0">|</tspan>  <tspan fill="#8f87a0">mon 21 dec</tspan>  <tspan fill="#8f87a0">|</tspan>  09:54</text>
+  </g>
+
+  <!-- Architectural inner frame (0px, 1px hairline) -->
+  <rect x="36" y="54" width="1208" height="192" fill="#23202e" stroke="#373247" stroke-width="1"/>
+  <rect x="36" y="54" width="4" height="192" fill="#b39bc8"/>
+
+  <!-- Main title & subtitle -->
+  <g font-family="Liberation Mono, IBM Plex Mono, DejaVu Sans Mono, Consolas, monospace">
+    <text x="72" y="100" fill="#8ebbc4" font-size="13" letter-spacing="2">ENDEAVOUROS · ARCH LINUX · X11 · 1920x1080</text>
+    <text x="72" y="156" fill="#ede8f2" font-size="48" font-weight="700">simple-bspwm</text>
+    <text x="72" y="192" fill="#d8d2e1" font-size="16">Строгий матовый райс без скруглений · wallust v3 · Polybar 24px · Dark GRUB2</text>
+    <text x="72" y="220" fill="#8f87a0" font-size="13">0px corners  |  1px borders  |  no blur  |  full Cyrillic  |  WCAG AA &gt;= 4.5:1</text>
+  </g>
+
+  <!-- Right-side compact color palette block -->
+  <g transform="translate(888, 86)" font-family="Liberation Mono, IBM Plex Mono, DejaVu Sans Mono, Consolas, monospace">
+    <text x="0" y="0" fill="#8f87a0" font-size="12">default-purple · wallust v3</text>
+
+    <rect x="0" y="14" width="38" height="38" fill="#1b1924" stroke="#373247" stroke-width="1"/>
+    <rect x="44" y="14" width="38" height="38" fill="#23202e" stroke="#373247" stroke-width="1"/>
+    <rect x="88" y="14" width="38" height="38" fill="#2d293b" stroke="#373247" stroke-width="1"/>
+    <rect x="132" y="14" width="38" height="38" fill="#373247" stroke="#373247" stroke-width="1"/>
+    <rect x="176" y="14" width="38" height="38" fill="#8f87a0" stroke="#373247" stroke-width="1"/>
+    <rect x="220" y="14" width="38" height="38" fill="#d8d2e1" stroke="#373247" stroke-width="1"/>
+    <rect x="264" y="14" width="54" height="38" fill="#b39bc8" stroke="#373247" stroke-width="1"/>
+
+    <rect x="0" y="60" width="50" height="24" fill="#c48292"/>
+    <rect x="54" y="60" width="50" height="24" fill="#8fb39d"/>
+    <rect x="108" y="60" width="50" height="24" fill="#d6be96"/>
+    <rect x="162" y="60" width="50" height="24" fill="#8ba4c9"/>
+    <rect x="216" y="60" width="50" height="24" fill="#b39bc8"/>
+    <rect x="270" y="60" width="48" height="24" fill="#8ebbc4"/>
+
+    <text x="0" y="106" fill="#8f87a0" font-size="11">c1 rose   c2 sage   c3 sand   c4 blue   c5 lav    c6 ice</text>
+    <text x="0" y="128" fill="#b39bc8" font-size="12">set-wall &lt;img&gt;  →  9 live targets</text>
+  </g>
+
+  <!-- Outer 1px border -->
+  <rect x="0.5" y="0.5" width="1279" height="279" fill="none" stroke="#373247" stroke-width="1"/>
+</svg>

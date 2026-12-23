@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple bspwm — 1920x1080 (16:9) Pixel-Accurate Preview</title>
+<style>
+  :root {
+    --bg: #1b1924;
+    --surface: #23202e;
+    --surface-hi: #2d293b;
+    --border-dim: #373247;
+    --fg: #d8d2e1;
+    --muted: #8f87a0;
+    --accent: #b39bc8;
+    --accent-alt: #8ebbc4;
+    --urgent: #c48292;
+    --ok: #8fb39d;
+    --warn: #d6be96;
+    --c0: #1b1924; --c1: #c48292; --c2: #8fb39d; --c3: #d6be96;
+    --c4: #8ba4c9; --c5: #b39bc8; --c6: #8ebbc4; --c7: #d8d2e1;
+    --c8: #8f87a0; --c9: #d498a7; --c10: #a5c7b2; --c11: #e3cfa8;
+    --c12: #a3badb; --c13: #c8b2dc; --c14: #a8d0d8; --c15: #ede8f2;
+    --wall-a: #15121d;
+    --wall-b: #241d31;
+    --wall-c: #352942;
+    --win-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    --mono: "Liberation Mono", "IBM Plex Mono", "Consolas", "DejaVu Sans Mono", monospace;
+    --sans: "IBM Plex Sans", "Noto Sans", "Segoe UI", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-radius: 0px !important;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0e0d12;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* Control bar (press H to hide in F11 fullscreen) */
+  .controls {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding: 8px 14px;
+    background: #14131a;
+    border-bottom: 1px solid #2c2938;
+    font-size: 12px;
+    z-index: 50;
+  }
+
+  body.zen-mode .controls {
+    display: none;
+  }
+
+  .zen-hint {
+    display: none;
+    position: fixed;
+    bottom: 10px;
+    right: 12px;
+    z-index: 60;
+    background: rgba(20, 19, 26, 0.92);
+    color: var(--muted);
+    border: 1px solid var(--border-dim);
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  body.zen-mode .zen-hint {
+    display: block;
+  }
+
+  body.capture-mode .zen-hint {
+    display: none !important;
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ctrl-label {
+    color: #8f87a0;
+    margin-right: 2px;
+  }
+
+  .scale-readout {
+    color: #8f87a0;
+    padding: 3px 8px;
+    border: 1px solid #2c2938;
+    background: #181620;
+  }
+
+  button.ctrl-btn {
+    appearance: none;
+    background: #1f1d28;
+    color: #d8d2e1;
+    border: 1px solid #373247;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  button.ctrl-btn:hover {
+    background: #2b2738;
+  }
+
+  button.ctrl-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* Viewport centering stage for true 1920x1080 16:9 canvas */
+  .stage {
+    flex: 1 1 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    overflow: hidden;
+  }
+
+  body.zen-mode .stage {
+    padding: 0;
+  }
+
+  .scaler {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: center center;
+    flex-shrink: 0;
+  }
+
+  /* Pixel-accurate 1920x1080 EndeavourOS bspwm desktop */
+  .desktop {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    border: 1px solid #2c2938;
+    background:
+      linear-gradient(150deg, var(--wall-a) 0%, var(--wall-b) 54%, var(--wall-c) 100%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body.zen-mode .desktop {
+    border: none;
+  }
+
+  .desktop::before {
+    content: "";
+    position: absolute;
+    inset: 24px 0 0 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+    background-size: 64px 64px;
+    pointer-events: none;
+  }
+
+  /* Exact 24px full-width Polybar (Liberation Mono 9.5pt ≈ 12.7px @ 96 DPI) */
+  .polybar {
+    position: relative;
+    z-index: 10;
+    height: 24px;
+    width: 1920px;
+    background: var(--bg);
+    color: var(--fg);
+    border-bottom: 1px solid var(--border-dim);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 0 8px;
+    font-size: 13px;
+    line-height: 24px;
+    user-select: none;
+  }
+
+  .bar-left, .bar-right {
+    display: flex;
+    align-items: center;
+    height: 24px;
+    gap: 10px;
+  }
+
+  .ws-list {
+    display: flex;
+    align-items: stretch;
+    height: 24px;
+  }
+
+  .ws {
+    display: flex;
+    align-items: center;
+    padding: 0 9px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .ws.occupied { color: var(--fg); }
+  .ws.focused {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .sep { color: var(--muted); }
+  .win-title {
+    color: var(--fg);
+    max-width: 480px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar-mod { color: var(--fg); white-space: nowrap; }
+  .bar-mod.muted { color: var(--muted); }
+  .bar-mod.clickable { cursor: pointer; }
+  .bar-mod.clickable:hover { color: var(--accent); }
+
+  /* Exact bspwm split_ratio 0.52, window_gap 10px, border_width 1px */
+  .tiles {
+    position: relative;
+    z-index: 2;
+    width: 1920px;
+    height: 1056px;
+    display: grid;
+    grid-template-columns: 52fr 48fr;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .right-stack {
+    display: grid;
+    grid-template-rows: 58fr 42fr;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .win {
+    background: var(--bg);
+    border: 1px solid var(--border-dim);
+    box-shadow: var(--win-shadow);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .win.focused { border-color: var(--accent); }
+  .desktop.no-shadow .win,
+  .desktop.no-shadow .rofi-win,
+  .desktop.no-shadow .dunst-toast { box-shadow: none; }
+
+  /* Kitty (11pt ≈ 14.7px @ 96 DPI, window_padding_width 12px) */
+  .kitty-body {
+    flex: 1;
+    padding: 14px 16px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+
+  .kitty-tabs {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border-top: 1px solid var(--border-dim);
+    font-size: 13px;
+  }
+
+  .kitty-tab {
+    padding: 5px 12px;
+    color: var(--muted);
+    background: var(--surface);
+    cursor: pointer;
+    border-right: 1px solid var(--border-dim);
+  }
+
+  .kitty-tab.active {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .prompt-line { margin-bottom: 14px; }
+  .p-user { color: var(--c5); font-weight: 700; }
+  .p-host { color: var(--c6); }
+  .p-path { color: var(--c4); }
+  .p-cmd  { color: var(--fg); }
+
+  .fetch-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 28px;
+    margin: 12px 0 22px;
+    align-items: start;
+  }
+
+  .ascii-logo {
+    margin: 0;
+    color: var(--c5);
+    line-height: 1.28;
+    font-size: 14px;
+  }
+
+  .ascii-logo span { color: var(--c6); }
+
+  .fetch-meta {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    row-gap: 4px;
+    column-gap: 12px;
+    font-size: 14px;
+  }
+
+  .fetch-k { color: var(--c5); font-weight: 700; }
+  .fetch-v { color: var(--fg); }
+  .fetch-title {
+    grid-column: 1 / -1;
+    color: var(--c6);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .swatch-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    grid-column: 1 / -1;
+  }
+
+  .sw {
+    width: 22px;
+    height: 16px;
+    border: 1px solid var(--border-dim);
+  }
+
+  .cyr-sample {
+    border-top: 1px solid var(--border-dim);
+    padding-top: 14px;
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* cmus TUI view */
+  .cmus-view {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    font-size: 14px;
+  }
+
+  .cmus-view.active { display: flex; }
+
+  .cmus-bar-primary {
+    background: var(--c5);
+    color: var(--c0);
+    font-weight: 700;
+    padding: 4px 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .cmus-columns {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 0.38fr 0.62fr;
+    border-bottom: 1px solid var(--border-dim);
+  }
+
+  .cmus-col { padding: 8px 0; }
+  .cmus-col:first-child { border-right: 1px solid var(--c8); }
+  .cmus-row {
+    padding: 4px 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmus-row.dir { color: var(--c4); }
+  .cmus-row.cur { color: var(--c3); font-weight: 700; }
+  .cmus-row.sel-alt { background: var(--c6); color: var(--c0); }
+  .cmus-row.inactive-sel { background: var(--c8); color: var(--c0); }
+
+  .cmus-status {
+    background: var(--c6);
+    color: var(--c0);
+    padding: 4px 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .cmus-cmd { padding: 5px 10px; color: var(--muted); }
+
+  /* Thunar GTK3 (IBM Plex Sans 10pt ≈ 13.3px @ 96 DPI) */
+  .thunar {
+    font-family: var(--sans);
+    font-size: 13.5px;
+  }
+
+  .gtk-menubar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-dim);
+    padding: 5px 12px;
+    display: flex;
+    gap: 16px;
+    color: var(--fg);
+    font-size: 13px;
+  }
+
+  .gtk-pathbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-dim);
+    padding: 6px 12px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .path-btn {
+    background: var(--bg);
+    border: 1px solid var(--border-dim);
+    color: var(--fg);
+    padding: 3px 10px;
+    font-size: 12.5px;
+  }
+
+  .path-btn.active {
+    background: var(--surface-hi);
+    border-color: var(--accent);
+  }
+
+  .gtk-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    min-height: 0;
+  }
+
+  .gtk-sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border-dim);
+    padding: 8px 0;
+  }
+
+  .side-head {
+    padding: 4px 14px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .side-item {
+    padding: 7px 16px;
+    color: var(--fg);
+    cursor: pointer;
+  }
+
+  .side-item:hover { background: var(--surface-hi); }
+  .side-item.selected {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  .gtk-files {
+    background: var(--bg);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .file-row {
+    display: grid;
+    grid-template-columns: 1fr 90px 80px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+
+  .file-row.head {
+    color: var(--muted);
+    border-bottom: 1px solid var(--border-dim);
+    cursor: default;
+    font-size: 12.5px;
+  }
+
+  .file-row:not(.head):hover { background: var(--surface); }
+  .file-row.selected {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  .gtk-statusbar {
+    background: var(--surface);
+    border-top: 1px solid var(--border-dim);
+    padding: 5px 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Palette & WCAG inspector pane */
+  .audit-pane {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+  }
+
+  .audit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border-dim);
+    padding-bottom: 8px;
+  }
+
+  .audit-title { color: var(--accent); font-weight: 700; }
+  .audit-note { color: var(--muted); font-size: 12px; }
+
+  .ansi-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .ansi-cell {
+    border: 1px solid var(--border-dim);
+    padding: 6px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .contrast-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 12px;
+  }
+
+  .cr-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-dim);
+  }
+
+  .cr-badge {
+    padding: 2px 7px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--ok);
+    color: var(--bg);
+  }
+
+  .cr-badge.fail { background: var(--urgent); }
+
+  /* Exact 480px centered Rofi launcher (1920x1080 tuned) */
+  .rofi-overlay {
+    position: absolute;
+    inset: 24px 0 0 0;
+    z-index: 30;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .rofi-overlay.open { display: flex; }
+
+  .rofi-win {
+    width: 480px;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    padding: 12px;
+    box-shadow: var(--win-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+  }
+
+  .rofi-inputbar {
+    background: var(--surface);
+    border: 1px solid var(--border-dim);
+    padding: 8px 10px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .rofi-prompt { color: var(--accent); font-weight: 700; }
+  .rofi-entry {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 13.5px;
+  }
+
+  .rofi-list { display: flex; flex-direction: column; gap: 2px; }
+  .rofi-item {
+    padding: 7px 10px;
+    color: var(--fg);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+  }
+  .rofi-item.selected {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  /* Exact Dunst top-right (width 320px within 280..360, offset 10, 34) */
+  .dunst-stack {
+    position: absolute;
+    top: 34px;
+    right: 10px;
+    z-index: 25;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dunst-stack.hidden { display: none; }
+
+  .dunst-toast {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--accent);
+    padding: 10px 12px;
+    font-size: 13px;
+    box-shadow: var(--win-shadow);
+  }
+
+  .dunst-toast.critical { border-color: var(--urgent); }
+  .dunst-title { font-weight: 700; margin-bottom: 2px; }
+  .dunst-progress {
+    height: 6px;
+    margin-top: 8px;
+    background: var(--surface-hi);
+  }
+  .dunst-progress > span {
+    display: block;
+    height: 100%;
+    width: 65%;
+    background: var(--accent);
+  }
+
+  /* Pixel-accurate 1920x1080 Dark Matte GRUB2 Screen inside preview */
+  .grub-screen {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: #1b1924;
+    color: #d8d2e1;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: var(--mono);
+  }
+
+  .grub-screen.active { display: flex; }
+
+  .grub-topbar {
+    height: 24px;
+    background: #23202e;
+    border-bottom: 1px solid #373247;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+
+  .grub-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .grub-wrap {
+    width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .grub-heading {
+    color: #b39bc8;
+    font-size: 14px;
+  }
+
+  .grub-box {
+    height: 360px;
+    background: #23202e;
+    border: 1px solid #373247;
+    padding: 12px 0;
+    display: flex;
+  }
+
+  .grub-items {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .grub-item {
+    height: 38px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    font-size: 16px;
+    color: #d8d2e1;
+    border-left: 3px solid transparent;
+    cursor: pointer;
+  }
+
+  .grub-item.selected {
+    background: #2d293b;
+    color: #ede8f2;
+    border-left-color: #b39bc8;
+  }
+
+  .grub-scroll {
+    width: 8px;
+    padding-right: 4px;
+  }
+
+  .grub-thumb {
+    width: 4px;
+    height: 120px;
+    background: #b39bc8;
+  }
+
+  .grub-progress {
+    position: relative;
+    height: 24px;
+    background: #23202e;
+    border: 1px solid #373247;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .grub-progress-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 68%;
+    background: #373247;
+  }
+
+  .grub-progress-text {
+    position: relative;
+    z-index: 1;
+    color: #d8d2e1;
+  }
+
+  .grub-footer {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8f87a0;
+    font-size: 14px;
+  }
+
+  /* Pixel-accurate 1920x1080 Dynamic Matte Lock Screen (i3lock-color --bar-indicator) */
+  .lock-screen {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 42;
+    background: var(--bg);
+    color: var(--fg);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    user-select: none;
+  }
+
+  .lock-screen.active { display: flex; }
+
+  .lock-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 460px;
+  }
+
+  .lock-time {
+    font-size: 72px;
+    line-height: 1;
+    color: var(--fg);
+    letter-spacing: 2px;
+  }
+
+  .lock-date {
+    margin-top: 12px;
+    font-size: 16px;
+    color: var(--muted);
+  }
+
+  .lock-bar-wrap {
+    margin-top: 28px;
+    width: 420px;
+    height: 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    border-top: 3px solid var(--border-dim);
+  }
+
+  .lock-seg {
+    flex: 1;
+    height: 0px;
+    background: var(--accent);
+    transition: height 110ms linear, background-color 110ms linear;
+  }
+
+  .lock-status {
+    margin-top: 16px;
+    min-height: 18px;
+    font-size: 13px;
+    color: var(--accent-alt);
+  }
+
+  .lock-layout {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">palette:</span>
+      <button class="ctrl-btn active" data-theme="default-purple">default-purple</button>
+      <button class="ctrl-btn" data-theme="warm-umber">warm-umber (ref-03)</button>
+      <button class="ctrl-btn" data-theme="night-pine">night-pine</button>
+    </div>
+    <div class="ctrl-group">
+      <span class="scale-readout" id="scale-readout">1920x1080 · 16:9</span>
+      <button class="ctrl-btn" id="btn-view-mode">view: bspwm</button>
+      <button class="ctrl-btn" id="btn-zen" title="Hide top controls — press F11 on 1920x1080 for 1:1">1:1 (F11 / H)</button>
+      <button class="ctrl-btn" id="btn-rofi">rofi: off</button>
+      <button class="ctrl-btn active" id="btn-dunst">dunst: on</button>
+      <button class="ctrl-btn active" id="btn-shadow">shadow: on</button>
+      <button class="ctrl-btn active" id="btn-bat">bat: on</button>
+      <button class="ctrl-btn" id="btn-lang">lang: en</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="scaler" id="scaler">
+      <div class="desktop" id="desktop">
+
+        <!-- Exact 24px Polybar across 1920px -->
+        <header class="polybar" aria-label="Polybar 24px">
+          <div class="bar-left">
+            <div class="ws-list">
+              <div class="ws focused" data-ws="1">1</div>
+              <div class="ws occupied" data-ws="2">2</div>
+              <div class="ws occupied" data-ws="3">3</div>
+              <div class="ws" data-ws="4">4</div>
+              <div class="ws" data-ws="5">5</div>
+              <div class="ws" data-ws="6">6</div>
+              <div class="ws" data-ws="7">7</div>
+              <div class="ws" data-ws="8">8</div>
+              <div class="ws" data-ws="9">9</div>
+            </div>
+            <span class="sep">|</span>
+            <span class="win-title" id="bar-title">term — kitty ~/simple-bspwm</span>
+          </div>
+          <div class="bar-right">
+            <span class="bar-mod clickable" id="mod-lang" title="Toggle en / ru">en</span>
+            <span class="sep">|</span>
+            <span class="bar-mod">vol 65%</span>
+            <span class="sep" id="bat-sep">|</span>
+            <span class="bar-mod" id="mod-bat">bat 84%</span>
+            <span class="sep">|</span>
+            <span class="bar-mod muted" id="mod-date">Mon 21 Dec</span>
+            <span class="sep">|</span>
+            <span class="bar-mod">09:54</span>
+          </div>
+        </header>
+
+        <!-- Exact 1920x1056 tiled workspace (split_ratio 0.52, window_gap 10px) -->
+        <main class="tiles">
+
+          <!-- Left 52%: Kitty -->
+          <section class="win focused" id="win-kitty" data-title="term — kitty ~/simple-bspwm">
+            <div class="kitty-body" id="kitty-shell">
+              <div class="prompt-line">
+                <span class="p-user">user</span>@<span class="p-host">endeavouros</span>
+                <span class="p-path">~/simple-bspwm</span> $ <span class="p-cmd">fastfetch</span>
+              </div>
+
+              <div class="fetch-grid">
+                <pre class="ascii-logo">      /\
+     /  \
+    / /\ \<span>\</span>
+   / /  \ \<span>\</span>
+  / /____\ \<span>\</span>
+ /__________\<span>\</span></pre>
+                <div class="fetch-meta">
+                  <div class="fetch-title">user@endeavouros</div>
+                  <span class="fetch-k">os</span><span class="fetch-v">EndeavourOS Linux x86_64</span>
+                  <span class="fetch-k">ker</span><span class="fetch-v">6.12.x-arch1-1</span>
+                  <span class="fetch-k">wm</span><span class="fetch-v">bspwm (border 1px, gap 10px, split 0.52)</span>
+                  <span class="fetch-k">res</span><span class="fetch-v">1920x1080 @ 60Hz (16:9 · 96 DPI)</span>
+                  <span class="fetch-k">term</span><span class="fetch-v">kitty (Liberation Mono 11pt, pad 12px)</span>
+                  <span class="fetch-k">sh</span><span class="fetch-v">bash</span>
+                  <span class="fetch-k">mem</span><span class="fetch-v">612 MiB / 16.0 GiB</span>
+                  <span class="fetch-k">up</span><span class="fetch-v">1 hour, 24 mins</span>
+                  <div class="swatch-row" id="fetch-swatches"></div>
+                </div>
+              </div>
+
+              <div class="cyr-sample">
+                <div class="prompt-line" style="margin-bottom:8px;">
+                  <span class="p-user">user</span>@<span class="p-host">endeavouros</span>
+                  <span class="p-path">~/simple-bspwm</span> $ <span class="p-cmd">set-wall --default-purple</span>
+                </div>
+                <div style="color:var(--c2);">[ok] wallust v3 (softdark16 / lchansi) -> 9 targets updated</div>
+                <div style="color:var(--c8);"># Кириллица: Съешь ещё этих мягких французских булок, №12 — 09:54</div>
+                <div style="color:var(--fg);">bspwm · polybar (24px) · kitty (SIGUSR1) · rofi (480px) · dunst (320px) · gtk3/4 · cmus</div>
+              </div>
+            </div>
+
+            <div class="cmus-view" id="kitty-cmus">
+              <div class="cmus-bar-primary">
+                <span>cmus — library (colorscheme dynamic: ANSI 0..15)</span>
+                <span>02:14 / 03:54</span>
+              </div>
+              <div class="cmus-columns">
+                <div class="cmus-col">
+                  <div class="cmus-row">Boards of Canada</div>
+                  <div class="cmus-row inactive-sel">Burial</div>
+                  <div class="cmus-row">Grouper</div>
+                  <div class="cmus-row">Nujabes</div>
+                  <div class="cmus-row dir">Soundtracks</div>
+                  <div class="cmus-row">Кино</div>
+                </div>
+                <div class="cmus-col">
+                  <div class="cmus-row">01. Archangel — 03:58</div>
+                  <div class="cmus-row cur">02. Near Dark — 03:54  [playing]</div>
+                  <div class="cmus-row sel-alt">03. Ghost Hardware — 04:53</div>
+                  <div class="cmus-row">04. Endorphin — 02:57</div>
+                  <div class="cmus-row">05. Etched Headplate — 05:59</div>
+                  <div class="cmus-row">06. Untrue — 06:16</div>
+                </div>
+              </div>
+              <div class="cmus-status">
+                <span>&gt; 02:14 / 03:54  vol: 65%</span>
+                <span>all from library | C</span>
+              </div>
+              <div class="cmus-cmd">:colorscheme dynamic</div>
+            </div>
+
+            <div class="kitty-tabs">
+              <div class="kitty-tab active" data-tab="shell">1: fastfetch</div>
+              <div class="kitty-tab" data-tab="cmus">2: cmus (ansi)</div>
+            </div>
+          </section>
+
+          <!-- Right 48%: Thunar + WCAG Audit -->
+          <div class="right-stack">
+
+            <section class="win thunar" id="win-thunar" data-title="Wallpapers — Thunar">
+              <div class="gtk-menubar">
+                <span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Help</span>
+              </div>
+              <div class="gtk-pathbar">
+                <span class="path-btn">~</span>
+                <span class="path-btn">Pictures</span>
+                <span class="path-btn active">Wallpapers</span>
+              </div>
+              <div class="gtk-body">
+                <aside class="gtk-sidebar">
+                  <div class="side-head">places</div>
+                  <div class="side-item">Home</div>
+                  <div class="side-item selected">Wallpapers</div>
+                  <div class="side-item">Screenshots</div>
+                  <div class="side-item">Documents</div>
+                  <div class="side-item">Downloads</div>
+                </aside>
+                <div class="gtk-files" id="thunar-files">
+                  <div class="file-row head"><span>Name</span><span>Size</span><span>Type</span></div>
+                  <div class="file-row selected" data-pick="default-purple"><span>default-purple.json</span><span>0.6 KiB</span><span>JSON</span></div>
+                  <div class="file-row" data-pick="warm-umber"><span>winter-cottage-oil.jpg</span><span>3.4 MiB</span><span>JPEG</span></div>
+                  <div class="file-row" data-pick="night-pine"><span>misty-pine-ridge.png</span><span>4.8 MiB</span><span>PNG</span></div>
+                  <div class="file-row" data-pick="default-purple"><span>ночное-небо-01.webp</span><span>2.1 MiB</span><span>WebP</span></div>
+                </div>
+              </div>
+              <div class="gtk-statusbar">
+                <span>4 items (10.3 MiB)</span>
+                <span>GTK3 adw-gtk3-dark + colors.css (0px)</span>
+              </div>
+            </section>
+
+            <section class="win" id="win-audit" data-title="palette — wcag audit">
+              <div class="audit-pane">
+                <div class="audit-head">
+                  <span class="audit-title" id="audit-name">default-purple</span>
+                  <span class="audit-note">1920x1080 · WCAG AA &gt;= 4.5:1 · 0px matte</span>
+                </div>
+                <div class="ansi-grid" id="ansi-grid"></div>
+                <div class="contrast-grid" id="contrast-grid"></div>
+              </div>
+            </section>
+
+          </div>
+        </main>
+
+        <!-- Dunst (width 320px, offset 10, 34) -->
+        <aside class="dunst-stack" id="dunst-stack" aria-label="Dunst notifications">
+          <div class="dunst-toast">
+            <div class="dunst-title">theme updated</div>
+            <div class="dunst-body" id="dunst-theme-label">default-purple</div>
+            <div class="dunst-progress"><span></span></div>
+          </div>
+          <div class="dunst-toast critical">
+            <div class="dunst-title">battery low</div>
+            <div class="dunst-body">12% remaining — connect charger</div>
+          </div>
+        </aside>
+
+        <!-- Rofi (width 480px centered) -->
+        <div class="rofi-overlay" id="rofi-overlay">
+          <div class="rofi-win">
+            <div class="rofi-inputbar">
+              <span class="rofi-prompt">wall</span>
+              <input class="rofi-entry" id="rofi-input" type="text" placeholder="..." aria-label="Rofi filter">
+            </div>
+            <div class="rofi-list" id="rofi-list"></div>
+          </div>
+        </div>
+
+        <!-- Custom Dark Matte GRUB2 (1920x1080) -->
+        <div class="grub-screen" id="grub-screen" aria-label="GRUB2 Dark Matte Theme">
+          <div class="grub-topbar">
+            <span>endeavouros  <span style="color:#8f87a0;">|</span>  boot</span>
+            <span style="color:#8f87a0;">1920x1080  |  grub</span>
+          </div>
+          <div class="grub-center">
+            <div class="grub-wrap">
+              <div class="grub-heading">boot menu</div>
+              <div class="grub-box">
+                <div class="grub-items" id="grub-items">
+                  <div class="grub-item selected">EndeavourOS Linux (linux)</div>
+                  <div class="grub-item">EndeavourOS Linux (linux-lts)</div>
+                  <div class="grub-item">EndeavourOS Linux (linux-lts, fallback initramfs)</div>
+                  <div class="grub-item">Windows Boot Manager (/dev/nvme0n1p1)</div>
+                  <div class="grub-item">UEFI Firmware Settings</div>
+                </div>
+                <div class="grub-scroll"><div class="grub-thumb"></div></div>
+              </div>
+              <div class="grub-progress">
+                <div class="grub-progress-fill"></div>
+                <span class="grub-progress-text">booting in 5 s</span>
+              </div>
+            </div>
+          </div>
+          <div class="grub-footer">enter boot  |  e edit  |  c console</div>
+        </div>
+
+        <!-- Custom Dynamic Matte Lock Screen (i3lock-color --bar-indicator) -->
+        <div class="lock-screen" id="lock-screen" aria-label="i3lock-color Matte Lock Screen">
+          <div class="lock-stack">
+            <div class="lock-time">09:54</div>
+            <div class="lock-date" id="lock-date">Mon 21 Dec</div>
+            <div class="lock-bar-wrap" id="lock-bar-wrap"></div>
+            <div class="lock-status" id="lock-status">verifying...</div>
+            <div class="lock-layout" id="lock-layout">US</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="zen-hint" id="zen-hint">Press H or click to show controls</div>
+
+<script>
+(function () {
+  const THEMES = {
+    "default-purple": {
+      label: "default-purple (curated plum-slate & dusty lavender)",
+      dunst: "default-purple",
+      bg: "#1b1924", surface: "#23202e", surfaceHi: "#2d293b", borderDim: "#373247",
+      fg: "#d8d2e1", muted: "#8f87a0",
+      accent: "#b39bc8", accentAlt: "#8ebbc4", urgent: "#c48292", ok: "#8fb39d", warn: "#d6be96",
+      wall: ["#15121d", "#241d31", "#352942"],
+      ansi: [
+        "#1b1924", "#c48292", "#8fb39d", "#d6be96", "#8ba4c9", "#b39bc8", "#8ebbc4", "#d8d2e1",
+        "#8f87a0", "#d498a7", "#a5c7b2", "#e3cfa8", "#a3badb", "#c8b2dc", "#a8d0d8", "#ede8f2"
+      ]
+    },
+    "warm-umber": {
+      label: "warm-umber (simulated wallust softdark16 — ref-03 oil painting)",
+      dunst: "winter-cottage-oil.jpg",
+      bg: "#241f18", surface: "#2e281f", surfaceHi: "#393227", borderDim: "#473e31",
+      fg: "#dcd4c4", muted: "#998f7e",
+      accent: "#8aa4b0", accentAlt: "#a4b384", urgent: "#cc8c7e", ok: "#a4b384", warn: "#d4b681",
+      wall: ["#1c1812", "#2e261c", "#423728"],
+      ansi: [
+        "#241f18", "#cc8c7e", "#a4b384", "#d4b681", "#8aa4b0", "#b89c8c", "#8eb0a4", "#dcd4c4",
+        "#998f7e", "#dca093", "#b8c79a", "#e4c897", "#9fb8c4", "#ccb2a2", "#a5c5ba", "#efe8da"
+      ]
+    },
+    "night-pine": {
+      label: "night-pine (simulated wallust softdark16 — cool forest wallpaper)",
+      dunst: "misty-pine-ridge.png",
+      bg: "#171f1d", surface: "#1f2926", surfaceHi: "#283430", borderDim: "#34423d",
+      fg: "#d2ded9", muted: "#83968f",
+      accent: "#8db8a5", accentAlt: "#88afc2", urgent: "#c9858a", ok: "#92bd9d", warn: "#d1be8e",
+      wall: ["#111816", "#1b2824", "#273832"],
+      ansi: [
+        "#171f1d", "#c9858a", "#8db8a5", "#d1be8e", "#88afc2", "#a69cc2", "#84b8b5", "#d2ded9",
+        "#83968f", "#db9ca1", "#a3ccb9", "#e0cfa4", "#a1c4d6", "#bcb2d6", "#9dccc9", "#e6f0ec"
+      ]
+    }
+  };
+
+  const ROFI_ITEMS = [
+    { name: "[default purple]", theme: "default-purple", tag: "curated" },
+    { name: "winter-cottage-oil.jpg", theme: "warm-umber", tag: "wallust" },
+    { name: "misty-pine-ridge.png", theme: "night-pine", tag: "wallust" },
+    { name: "ночное-небо-01.webp", theme: "default-purple", tag: "wallust" },
+    { name: "kitty", theme: null, tag: "drun" },
+    { name: "thunar", theme: null, tag: "drun" },
+    { name: "cmus", theme: null, tag: "drun" }
+  ];
+
+  let lang = "en";
+
+  function fitCanvas() {
+    const stage = document.getElementById("stage");
+    const scaler = document.getElementById("scaler");
+    const pad = document.body.classList.contains("zen-mode") ? 0 : 24;
+    const availW = Math.max(320, stage.clientWidth - pad);
+    const availH = Math.max(180, stage.clientHeight - pad);
+    const scale = Math.min(availW / 1920, availH / 1080, 1);
+    scaler.style.transform = "scale(" + scale.toFixed(4) + ")";
+    document.getElementById("scale-readout").textContent =
+      "1920x1080 (16:9) · " + Math.round(scale * 100) + "%";
+  }
+
+  function luminance(hex) {
+    const c = hex.replace("#", "");
+    const rgb = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+    const lin = rgb.map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  }
+
+  function contrast(a, b) {
+    const l1 = Math.max(luminance(a), luminance(b));
+    const l2 = Math.min(luminance(a), luminance(b));
+    return (l1 + 0.05) / (l2 + 0.05);
+  }
+
+  function applyTheme(key) {
+    const t = THEMES[key];
+    if (!t) return;
+    const root = document.documentElement.style;
+    root.setProperty("--bg", t.bg);
+    root.setProperty("--surface", t.surface);
+    root.setProperty("--surface-hi", t.surfaceHi);
+    root.setProperty("--border-dim", t.borderDim);
+    root.setProperty("--fg", t.fg);
+    root.setProperty("--muted", t.muted);
+    root.setProperty("--accent", t.accent);
+    root.setProperty("--accent-alt", t.accentAlt);
+    root.setProperty("--urgent", t.urgent);
+    root.setProperty("--ok", t.ok);
+    root.setProperty("--warn", t.warn);
+    root.setProperty("--wall-a", t.wall[0]);
+    root.setProperty("--wall-b", t.wall[1]);
+    root.setProperty("--wall-c", t.wall[2]);
+    t.ansi.forEach((hex, idx) => root.setProperty("--c" + idx, hex));
+
+    document.getElementById("audit-name").textContent = t.label;
+    document.getElementById("dunst-theme-label").textContent = t.dunst;
+    document.querySelectorAll("[data-theme]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.theme === key);
+    });
+
+    const swRow = document.getElementById("fetch-swatches");
+    swRow.innerHTML = "";
+    t.ansi.slice(0, 8).forEach(hex => {
+      const el = document.createElement("span");
+      el.className = "sw";
+      el.style.background = hex;
+      swRow.appendChild(el);
+    });
+
+    const ansiGrid = document.getElementById("ansi-grid");
+    ansiGrid.innerHTML = "";
+    t.ansi.forEach((hex, i) => {
+      const cell = document.createElement("div");
+      cell.className = "ansi-cell";
+      cell.style.background = hex;
+      cell.style.color = contrast(hex, t.bg) >= contrast(hex, "#ffffff") ? t.bg : "#f5f5f5";
+      cell.textContent = "c" + i;
+      cell.title = "color" + i + ": " + hex;
+      ansiGrid.appendChild(cell);
+    });
+
+    const checks = [
+      ["fg / bg", t.fg, t.bg],
+      ["muted(c8) / bg", t.muted, t.bg],
+      ["bg / accent(c5)", t.bg, t.accent],
+      ["bg / alt(c6)", t.bg, t.accentAlt],
+      ["bg / urgent(c1)", t.bg, t.urgent],
+      ["fg / surface", t.fg, t.surface]
+    ];
+    const crGrid = document.getElementById("contrast-grid");
+    crGrid.innerHTML = "";
+    checks.forEach(([label, a, b]) => {
+      const ratio = contrast(a, b);
+      const pass = ratio >= 4.5;
+      const row = document.createElement("div");
+      row.className = "cr-item";
+      row.innerHTML =
+        "<span>" + label + "</span>" +
+        "<span class='cr-badge" + (pass ? "" : " fail") + "'>" + ratio.toFixed(2) + ":1</span>";
+      crGrid.appendChild(row);
+    });
+  }
+
+  function renderRofi(filter) {
+    const list = document.getElementById("rofi-list");
+    const q = (filter || "").trim().toLowerCase();
+    const matches = ROFI_ITEMS.filter(it => it.name.toLowerCase().includes(q));
+    list.innerHTML = "";
+    matches.forEach((it, idx) => {
+      const row = document.createElement("div");
+      row.className = "rofi-item" + (idx === 0 ? " selected" : "");
+      row.innerHTML = "<span>" + it.name + "</span><span style='opacity:0.7'>" + it.tag + "</span>";
+      row.addEventListener("click", () => {
+        if (it.theme) applyTheme(it.theme);
+        toggleRofi(false);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function toggleRofi(force) {
+    const ov = document.getElementById("rofi-overlay");
+    const btn = document.getElementById("btn-rofi");
+    const open = typeof force === "boolean" ? force : !ov.classList.contains("open");
+    ov.classList.toggle("open", open);
+    btn.classList.toggle("active", open);
+    btn.textContent = "rofi: " + (open ? "on" : "off");
+    if (open) {
+      const inp = document.getElementById("rofi-input");
+      inp.value = "";
+      renderRofi("");
+      inp.focus();
+    }
+  }
+
+  function toggleZen() {
+    document.body.classList.toggle("zen-mode");
+    requestAnimationFrame(fitCanvas);
+  }
+
+  function toggleLang() {
+    lang = lang === "en" ? "ru" : "en";
+    document.getElementById("mod-lang").textContent = lang;
+    document.getElementById("mod-date").textContent = lang === "en" ? "Mon 21 Dec" : "пн 21 дек";
+    document.getElementById("lock-date").textContent = lang === "en" ? "Mon 21 Dec" : "пн 21 дек";
+    document.getElementById("lock-layout").textContent = lang === "en" ? "US" : "RU";
+    const btn = document.getElementById("btn-lang");
+    btn.textContent = "lang: " + lang;
+    btn.classList.toggle("active", lang === "ru");
+  }
+
+  // Build 28 sharp 0px bar-indicator segments for lock screen
+  const lockWrap = document.getElementById("lock-bar-wrap");
+  const lockSegs = [];
+  for (let i = 0; i < 28; i++) {
+    const seg = document.createElement("div");
+    seg.className = "lock-seg";
+    lockWrap.appendChild(seg);
+    lockSegs.push(seg);
+  }
+
+  function pulseLockBar(seed, colorVar) {
+    const heights = [0, 2, 5, 11, 14, 10, 4, 2, 0];
+    lockSegs.forEach((seg, idx) => {
+      const d = Math.abs(idx - seed);
+      const h = d < 5 ? heights[4 - d] : 0;
+      seg.style.height = h + "px";
+      seg.style.background = "var(" + colorVar + ")";
+    });
+  }
+
+  const VIEW_MODES = ["bspwm", "lock", "grub"];
+  let viewIdx = 0;
+
+  function setViewMode(mode) {
+    viewIdx = Math.max(0, VIEW_MODES.indexOf(mode));
+    const cur = VIEW_MODES[viewIdx];
+    document.getElementById("grub-screen").classList.toggle("active", cur === "grub");
+    document.getElementById("lock-screen").classList.toggle("active", cur === "lock");
+    const btn = document.getElementById("btn-view-mode");
+    btn.textContent = "view: " + cur;
+    btn.classList.toggle("active", cur !== "bspwm");
+    if (cur === "lock") {
+      pulseLockBar(13, "--accent");
+    }
+  }
+
+  document.querySelectorAll("[data-theme]").forEach(btn =>
+    btn.addEventListener("click", () => applyTheme(btn.dataset.theme))
+  );
+  document.getElementById("btn-view-mode").addEventListener("click", () => {
+    setViewMode(VIEW_MODES[(viewIdx + 1) % VIEW_MODES.length]);
+  });
+  document.getElementById("lock-screen").addEventListener("click", () => {
+    pulseLockBar(Math.floor(Math.random() * 24) + 2, "--accent");
+  });
+  document.querySelectorAll("#grub-items .grub-item").forEach(item =>
+    item.addEventListener("click", () => {
+      document.querySelectorAll("#grub-items .grub-item").forEach(x => x.classList.remove("selected"));
+      item.classList.add("selected");
+    })
+  );
+  document.getElementById("btn-zen").addEventListener("click", toggleZen);
+  document.getElementById("zen-hint").addEventListener("click", toggleZen);
+  document.getElementById("btn-rofi").addEventListener("click", () => toggleRofi());
+  document.getElementById("rofi-overlay").addEventListener("click", e => {
+    if (e.target.id === "rofi-overlay") toggleRofi(false);
+  });
+  document.getElementById("rofi-input").addEventListener("input", e => renderRofi(e.target.value));
+  document.getElementById("btn-dunst").addEventListener("click", e => {
+    const stack = document.getElementById("dunst-stack");
+    const visible = stack.classList.toggle("hidden") === false;
+    e.target.classList.toggle("active", visible);
+    e.target.textContent = "dunst: " + (visible ? "on" : "off");
+  });
+  document.getElementById("btn-shadow").addEventListener("click", e => {
+    const desktop = document.getElementById("desktop");
+    const on = desktop.classList.toggle("no-shadow") === false;
+    e.target.classList.toggle("active", on);
+    e.target.textContent = "shadow: " + (on ? "on" : "off");
+  });
+  document.getElementById("btn-bat").addEventListener("click", e => {
+    const show = !e.target.classList.contains("active");
+    e.target.classList.toggle("active", show);
+    e.target.textContent = "bat: " + (show ? "on" : "off");
+    document.getElementById("mod-bat").style.display = show ? "" : "none";
+    document.getElementById("bat-sep").style.display = show ? "" : "none";
+  });
+  document.getElementById("btn-lang").addEventListener("click", toggleLang);
+  document.getElementById("mod-lang").addEventListener("click", toggleLang);
+  document.querySelectorAll(".ws").forEach(ws =>
+    ws.addEventListener("click", () => {
+      document.querySelectorAll(".ws").forEach(w => w.classList.remove("focused"));
+      ws.classList.add("focused");
+      ws.classList.add("occupied");
+    })
+  );
+  document.querySelectorAll(".win").forEach(w =>
+    w.addEventListener("click", () => {
+      document.querySelectorAll(".win").forEach(x => x.classList.remove("focused"));
+      w.classList.add("focused");
+      document.getElementById("bar-title").textContent = w.dataset.title || "desktop";
+    })
+  );
+  document.querySelectorAll(".kitty-tab").forEach(tab =>
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".kitty-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      const isCmus = tab.dataset.tab === "cmus";
+      document.getElementById("kitty-shell").style.display = isCmus ? "none" : "block";
+      document.getElementById("kitty-cmus").classList.toggle("active", isCmus);
+    })
+  );
+  document.querySelectorAll("#thunar-files .file-row:not(.head)").forEach(row =>
+    row.addEventListener("click", () => {
+      document.querySelectorAll("#thunar-files .file-row").forEach(r => r.classList.remove("selected"));
+      row.classList.add("selected");
+      if (row.dataset.pick) applyTheme(row.dataset.pick);
+    })
+  );
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") toggleRofi(false);
+    if ((e.key === "h" || e.key === "H") && document.activeElement.tagName !== "INPUT") toggleZen();
+  });
+
+  window.addEventListener("resize", fitCanvas);
+  applyTheme("default-purple");
+  renderRofi("");
+
+  // Optional URL query params for deterministic 1920x1080 screenshot capture
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("theme")) applyTheme(params.get("theme"));
+  if (params.get("zen") === "1") document.body.classList.add("zen-mode");
+  if (params.get("capture") === "1") {
+    document.body.classList.add("zen-mode", "capture-mode");
+  }
+  if (params.get("lang") === "ru") toggleLang();
+  if (params.get("tab") === "cmus") {
+    document.querySelectorAll(".kitty-tab").forEach(t =>
+      t.classList.toggle("active", t.dataset.tab === "cmus")
+    );
+    document.getElementById("kitty-shell").style.display = "none";
+    document.getElementById("kitty-cmus").classList.add("active");
+    document.getElementById("bar-title").textContent = "cmus — Burial · Near Dark";
+  }
+  if (params.get("dunst") === "0") {
+    document.getElementById("dunst-stack").classList.add("hidden");
+  }
+  if (params.get("rofi") === "1") toggleRofi(true);
+  if (params.get("view") === "grub") setViewMode("grub");
+  if (params.get("view") === "lock") setViewMode("lock");
+  if (params.get("lockstatus") !== null) {
+    document.getElementById("lock-status").textContent = params.get("lockstatus");
+  }
+
+  fitCanvas();
+})();
+</script>
+</body>
+</html>

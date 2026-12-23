@@ -1,0 +1,118 @@
+/* GTK3 flat matte overrides (0px corners, Thunar-friendly) */
+@import url("colors.css");
+
+window,
+decoration,
+headerbar,
+menubar,
+menu,
+menuitem,
+popover,
+popover.background,
+toolbar,
+statusbar,
+notebook,
+notebook > header tab,
+button,
+entry,
+spinbutton,
+combobox,
+tooltip,
+tooltip.background,
+.sidebar,
+.sidebar row,
+treeview,
+scrollbar,
+scrollbar slider,
+.path-bar button {
+    border-radius: 0px;
+}
+
+window,
+window.background,
+.thunar .standard-view .view,
+treeview.view {
+    background-color: @rice_bg;
+    color: @rice_fg;
+}
+
+headerbar,
+menubar,
+toolbar,
+statusbar,
+.thunar toolbar,
+.thunar paned > scrolledwindow.sidebar,
+.sidebar,
+.sidebar .view {
+    background-color: @rice_surface;
+    color: @rice_fg;
+    border-color: @rice_border;
+    box-shadow: none;
+}
+
+headerbar {
+    border-bottom: 1px solid @rice_border;
+}
+
+menubar {
+    border-bottom: 1px solid @rice_border;
+}
+
+menu,
+popover.background,
+tooltip.background {
+    background-color: @rice_surface;
+    color: @rice_fg;
+    border: 1px solid @rice_border;
+    box-shadow: none;
+}
+
+button,
+entry {
+    background-color: @rice_surface;
+    background-image: none;
+    color: @rice_fg;
+    border: 1px solid @rice_border;
+    box-shadow: none;
+}
+
+button:hover {
+    background-color: @rice_hi;
+}
+
+button:checked,
+button:active {
+    background-color: @rice_accent;
+    color: @rice_bg;
+    border-color: @rice_accent;
+}
+
+entry:focus {
+    border-color: @rice_accent;
+}
+
+treeview.view:selected,
+treeview.view:selected:focus,
+.sidebar row:selected,
+.sidebar .view:selected,
+menuitem:hover,
+selection {
+    background-color: @rice_accent;
+    color: @rice_bg;
+}
+
+scrollbar {
+    background-color: @rice_bg;
+    border: none;
+}
+
+scrollbar slider {
+    min-width: 6px;
+    min-height: 6px;
+    background-color: @rice_hi;
+    border: none;
+}
+
+scrollbar slider:hover {
+    background-color: @rice_muted;
+}

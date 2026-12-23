@@ -1,0 +1,43 @@
+# Official Arch / EndeavourOS repositories
+# Install: sudo pacman -S --needed $(grep -vE '^\s*(#|$)' packages.txt)
+
+# WM & core X11
+bspwm
+sxhkd
+polybar
+rofi
+dunst
+picom
+feh
+xorg-xrdb
+xorg-xsetroot
+xorg-xrandr
+xorg-setxkbmap
+
+# Terminal & utilities
+kitty
+libnotify
+maim
+xclip
+xdotool
+polkit-gnome
+jq
+xss-lock
+
+# File manager & media
+thunar
+tumbler
+gvfs
+nsxiv
+fastfetch
+cmus
+
+# Themes & fonts (full Cyrillic support)
+adw-gtk-theme
+ttf-liberation
+ttf-ibm-plex
+noto-fonts
+
+# Optional extras (uncomment if desired):
+# papirus-icon-theme
+# pavucontrol

@@ -1,0 +1,50 @@
+/* Pre-rendered default-purple palette (overwritten dynamically by wallust) */
+@define-color rice_bg         #1b1924;
+@define-color rice_surface    #23202e;
+@define-color rice_hi         #2d293b;
+@define-color rice_border     #373247;
+@define-color rice_fg         #d8d2e1;
+@define-color rice_muted      #8f87a0;
+@define-color rice_accent     #b39bc8;
+@define-color rice_accent_alt #8ebbc4;
+@define-color rice_urgent     #c48292;
+@define-color rice_ok         #8fb39d;
+@define-color rice_warn       #d6be96;
+
+/* Standard GTK3 semantic tokens */
+@define-color theme_bg_color @rice_bg;
+@define-color theme_fg_color @rice_fg;
+@define-color theme_base_color @rice_bg;
+@define-color theme_text_color @rice_fg;
+@define-color theme_selected_bg_color @rice_accent;
+@define-color theme_selected_fg_color @rice_bg;
+@define-color insensitive_bg_color @rice_surface;
+@define-color insensitive_fg_color @rice_muted;
+@define-color insensitive_base_color @rice_surface;
+@define-color borders @rice_border;
+@define-color unfocused_borders @rice_border;
+@define-color warning_color @rice_warn;
+@define-color error_color @rice_urgent;
+@define-color success_color @rice_ok;
+
+/* GTK4 / Adwaita named tokens */
+@define-color window_bg_color @rice_bg;
+@define-color window_fg_color @rice_fg;
+@define-color view_bg_color @rice_bg;
+@define-color view_fg_color @rice_fg;
+@define-color headerbar_bg_color @rice_surface;
+@define-color headerbar_fg_color @rice_fg;
+@define-color headerbar_border_color @rice_border;
+@define-color headerbar_backdrop_color @rice_bg;
+@define-color card_bg_color @rice_surface;
+@define-color card_fg_color @rice_fg;
+@define-color dialog_bg_color @rice_bg;
+@define-color dialog_fg_color @rice_fg;
+@define-color popover_bg_color @rice_surface;
+@define-color popover_fg_color @rice_fg;
+@define-color sidebar_bg_color @rice_surface;
+@define-color sidebar_fg_color @rice_fg;
+@define-color sidebar_backdrop_color @rice_bg;
+@define-color accent_bg_color @rice_accent;
+@define-color accent_fg_color @rice_bg;
+@define-color accent_color @rice_accent;

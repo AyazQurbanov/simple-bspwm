@@ -1,0 +1,105 @@
+# Simple bspwm — Dark Matte GRUB2 Theme (1920x1080, 0px sharp corners)
+# Palette: default-purple (#1b1924 / #23202e / #2d293b / #373247 / #b39bc8 / #d8d2e1 / #8f87a0)
+
+# Global settings
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#1b1924"
+terminal-font: "Liberation Mono Regular 14"
+terminal-box: "menu_*.png"
+terminal-left: "12%"
+terminal-top: "12%"
+terminal-width: "76%"
+terminal-height: "76%"
+terminal-border: "0"
+
+# Top 24px flat bar labels (aligned inside background.png 24px header strip)
++ label {
+    left = 16
+    top = 3
+    width = 480
+    height = 20
+    align = "left"
+    font = "Liberation Mono Regular 14"
+    color = "#d8d2e1"
+    text = "endeavouros  |  boot"
+}
+
++ label {
+    left = 100%-340
+    top = 3
+    width = 324
+    height = 20
+    align = "right"
+    font = "Liberation Mono Regular 14"
+    color = "#8f87a0"
+    text = "1920x1080  |  grub"
+}
+
+# Calm lowercase section header directly above menu box
++ label {
+    left = 50%-340
+    top = 50%-230
+    width = 680
+    height = 22
+    align = "left"
+    font = "Liberation Mono Regular 14"
+    color = "#b39bc8"
+    text = "boot menu"
+}
+
+# Centered dark matte boot menu (680x360, 1px hairline border, 0px corners, no OS icons)
++ boot_menu {
+    left = 50%-340
+    top = 50%-200
+    width = 680
+    height = 360
+
+    menu_pixmap_style = "menu_*.png"
+    selected_item_pixmap_style = "select_*.png"
+
+    item_font = "Liberation Mono Regular 16"
+    item_color = "#d8d2e1"
+    selected_item_font = "Liberation Mono Regular 16"
+    selected_item_color = "#ede8f2"
+
+    item_height = 38
+    item_padding = 16
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+
+    scrollbar = true
+    scrollbar_width = 4
+    scrollbar_thumb = "scrollbar_thumb_*.png"
+}
+
+# Timeout progress bar (24px matte dark bar matching Polybar height; WCAG AAA text contrast)
+# For an ultra-thin 4px hairline without text, set height = 4, show_text = false, fg_color = "#b39bc8".
++ progress_bar {
+    id = "__timeout__"
+    left = 50%-340
+    top = 50%+172
+    width = 680
+    height = 24
+    font = "Liberation Mono Regular 14"
+    show_text = true
+    text = "booting in %d s"
+    text_color = "#d8d2e1"
+    bg_color = "#23202e"
+    fg_color = "#373247"
+    border_color = "#373247"
+}
+
+# Minimal bottom keybind hints
++ label {
+    left = 50%-340
+    top = 100%-36
+    width = 680
+    height = 20
+    align = "center"
+    font = "Liberation Mono Regular 14"
+    color = "#8f87a0"
+    text = "enter boot  |  e edit  |  c console"
+}

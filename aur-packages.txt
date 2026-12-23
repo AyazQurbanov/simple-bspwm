@@ -1,0 +1,7 @@
+# AUR packages (EndeavourOS includes yay by default)
+# Install: yay -S --needed $(grep -vE '^\s*(#|$)' aur-packages.txt)
+# Fallback notes: use wallust-git or tty-clock-git only if stable AUR builds fail.
+
+wallust
+i3lock-color
+tty-clock

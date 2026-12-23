@@ -1,0 +1,26 @@
+# Python / OS / editor temporary files
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+
+# Secrets, tokens & credentials (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*token*
+*credentials*
+
+# Local AI assistant prompts & scratch skills
+.agents/
+PROMPT*.md

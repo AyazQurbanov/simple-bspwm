@@ -1,0 +1,98 @@
+# sxhkd keybindings — EndeavourOS minimalist bspwm rice
+
+# --- Applications ---
+super + Return
+	kitty
+
+super + d
+	rofi -show drun
+
+super + e
+	thunar
+
+# --- Theme & Wallpaper ---
+super + w
+	"$HOME/.local/bin/set-wall" --pick
+
+super + shift + p
+	"$HOME/.local/bin/set-wall" --default-purple
+
+# --- Screenshots ---
+super + shift + s
+	maim -s | xclip -selection clipboard -t image/png && notify-send -a "rice" -u low "screenshot" "region copied to clipboard"
+
+Print
+	mkdir -p "$HOME/Pictures/Screenshots" && f="$HOME/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png" && maim "$f" && xclip -selection clipboard -t image/png < "$f" && notify-send -a "rice" -u low "screenshot" "saved $(basename "$f")"
+
+# --- Session & Power ---
+super + shift + x
+	"$HOME/.local/bin/lock-screen"
+
+super + shift + e
+	"$HOME/.local/bin/power-menu"
+
+super + alt + r
+	bspc wm -r
+
+super + Escape
+	pkill -USR1 -x sxhkd && notify-send -a "rice" -u low "sxhkd" "config reloaded"
+
+# --- Window Management ---
+super + q
+	bspc node -c
+
+super + shift + q
+	bspc node -k
+
+super + m
+	bspc desktop -l next
+
+super + t
+	bspc node -t tiled
+
+super + shift + t
+	bspc node -t pseudo_tiled
+
+super + s
+	bspc node -t floating
+
+super + f
+	bspc node -t fullscreen
+
+# --- Focus & Swap ---
+super + {h,j,k,l}
+	bspc node -f {west,south,north,east}
+
+super + shift + {h,j,k,l}
+	bspc node -s {west,south,north,east}
+
+# --- Desktops 1..9 ---
+super + {1-9}
+	bspc desktop -f '^{1-9}'
+
+super + shift + {1-9}
+	bspc node -d '^{1-9}'
+
+# --- Resize Tiled Windows ---
+super + alt + {h,j,k,l}
+	bspc node -z {left -20 0,bottom 0 20,top 0 -20,right 20 0}
+
+super + alt + shift + {h,j,k,l}
+	bspc node -z {right -20 0,top 0 20,bottom 0 -20,left 20 0}
+
+# --- Preselect Split Direction ---
+super + ctrl + {h,j,k,l}
+	bspc node -p {west,south,north,east}
+
+super + ctrl + space
+	bspc node -p cancel
+
+# --- Audio (PipeWire / PulseAudio) ---
+XF86AudioRaiseVolume
+	pactl set-sink-volume @DEFAULT_SINK@ +5%
+
+XF86AudioLowerVolume
+	pactl set-sink-volume @DEFAULT_SINK@ -5%
+
+XF86AudioMute
+	pactl set-sink-mute @DEFAULT_SINK@ toggle

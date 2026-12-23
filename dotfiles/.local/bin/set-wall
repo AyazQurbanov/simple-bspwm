@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# Unified wallpaper + dynamic wallust v3 theme switcher
+set -euo pipefail
+
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rice"
+MODE_FILE="$STATE_DIR/mode"
+WALL_FILE="$STATE_DIR/current-wallpaper"
+DEFAULT_THEME="$HOME/.config/wallust/themes/default-purple.json"
+WALL_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Wallpapers"
+APPLY_SCRIPT="$HOME/.local/bin/apply-theme"
+DEFAULT_BG="#1b1924"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  set-wall <image-path>       Generate palette with wallust, set wallpaper, hot-reload
+  set-wall --pick             Pick wallpaper via rofi (includes [default purple])
+  set-wall --default-purple   Revert to curated muted plum-lavender palette
+  set-wall --restore          Restore saved wallpaper/theme on bspwm startup
+EOF
+}
+
+notify() {
+    local urgency="$1"
+    local title="$2"
+    local body="$3"
+    if command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        notify-send -a "rice" -u "$urgency" "$title" "$body" 2>/dev/null || true
+    fi
+}
+
+write_atomic() {
+    local target="$1"
+    local value="$2"
+    local tmp="${target}.tmp.$$"
+    mkdir -p "$(dirname "$target")"
+    printf '%s\n' "$value" > "$tmp"
+    mv -f "$tmp" "$target"
+}
+
+resolve_path() {
+    local input="$1"
+    if command -v realpath >/dev/null 2>&1; then
+        realpath "$input"
+    else
+        local dir base
+        dir="$(cd "$(dirname "$input")" && pwd -P)"
+        base="$(basename "$input")"
+        printf '%s/%s\n' "$dir" "$base"
+    fi
+}
+
+run_apply() {
+    local label="$1"
+    local silent="${2:-}"
+    if [ -x "$APPLY_SCRIPT" ]; then
+        if [ "$silent" = "--silent" ]; then
+            "$APPLY_SCRIPT" "$label" --silent
+        else
+            "$APPLY_SCRIPT" "$label"
+        fi
+    fi
+}
+
+apply_default_purple() {
+    local silent="${1:-}"
+    mkdir -p "$STATE_DIR"
+
+    if command -v wallust >/dev/null 2>&1 && [ -f "$DEFAULT_THEME" ]; then
+        wallust -q cs "$DEFAULT_THEME"
+    fi
+
+    local default_wall=""
+    local ext
+    for ext in jpg jpeg png webp; do
+        if [ -s "$WALL_DIR/default-purple.$ext" ]; then
+            default_wall="$WALL_DIR/default-purple.$ext"
+            break
+        fi
+    done
+
+    if [ -n "${DISPLAY:-}" ]; then
+        if [ -n "$default_wall" ] && command -v feh >/dev/null 2>&1; then
+            feh --no-fehbg --bg-fill "$default_wall"
+        elif command -v xsetroot >/dev/null 2>&1; then
+            xsetroot -solid "$DEFAULT_BG"
+        fi
+    fi
+
+    write_atomic "$MODE_FILE" "default-purple"
+    run_apply "default-purple" "$silent"
+}
+
+apply_wallpaper() {
+    local raw_path="$1"
+    local silent="${2:-}"
+
+    if [ ! -f "$raw_path" ] || [ ! -s "$raw_path" ]; then
+        echo "set-wall: file not found or empty: $raw_path" >&2
+        notify normal "set-wall" "file not found: $raw_path"
+        exit 1
+    fi
+
+    if ! command -v wallust >/dev/null 2>&1; then
+        echo "set-wall: wallust is not installed (yay -S wallust)" >&2
+        notify normal "set-wall" "wallust not installed"
+        exit 1
+    fi
+
+    if ! command -v feh >/dev/null 2>&1; then
+        echo "set-wall: feh is not installed (sudo pacman -S feh)" >&2
+        notify normal "set-wall" "feh not installed"
+        exit 1
+    fi
+
+    local wall
+    wall="$(resolve_path "$raw_path")"
+
+    # Generate templates first; abort before touching wallpaper or state on failure
+    wallust -q run "$wall"
+
+    if [ -n "${DISPLAY:-}" ]; then
+        feh --no-fehbg --bg-fill "$wall"
+    fi
+
+    mkdir -p "$STATE_DIR"
+    write_atomic "$WALL_FILE" "$wall"
+    write_atomic "$MODE_FILE" "wallpaper"
+
+    run_apply "$(basename "$wall")" "$silent"
+}
+
+restore_theme() {
+    mkdir -p "$STATE_DIR"
+    local mode="default-purple"
+    [ -f "$MODE_FILE" ] && mode="$(head -n 1 "$MODE_FILE" 2>/dev/null || echo "default-purple")"
+
+    if [ "$mode" = "wallpaper" ] && [ -f "$WALL_FILE" ]; then
+        local saved_wall
+        saved_wall="$(head -n 1 "$WALL_FILE" 2>/dev/null || true)"
+        if [ -n "$saved_wall" ] && [ -s "$saved_wall" ]; then
+            if command -v wallust >/dev/null 2>&1; then
+                wallust -q run "$saved_wall" || true
+            fi
+            if [ -n "${DISPLAY:-}" ] && command -v feh >/dev/null 2>&1; then
+                feh --no-fehbg --bg-fill "$saved_wall" || true
+            fi
+            run_apply "$(basename "$saved_wall")" --silent
+            return 0
+        fi
+    fi
+
+    apply_default_purple --silent
+}
+
+pick_wallpaper() {
+    if ! command -v rofi >/dev/null 2>&1; then
+        echo "set-wall: rofi is not installed" >&2
+        exit 1
+    fi
+
+    local entries=("[default purple]")
+    local found_images=0
+
+    if [ -d "$WALL_DIR" ]; then
+        local rel
+        while IFS= read -r -d '' file; do
+            rel="${file#"$WALL_DIR"/}"
+            entries+=("$rel")
+            found_images=$((found_images + 1))
+        done < <(
+            find "$WALL_DIR" -maxdepth 2 -type f \
+                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+                -print0 | sort -z
+        )
+    fi
+
+    if [ "$found_images" -eq 0 ]; then
+        notify low "wallpapers" "no images in $WALL_DIR"
+    fi
+
+    local choice
+    choice="$(printf '%s\n' "${entries[@]}" | rofi -dmenu -i -p "wall")" || exit 0
+    [ -z "$choice" ] && exit 0
+
+    if [ "$choice" = "[default purple]" ]; then
+        apply_default_purple
+    else
+        apply_wallpaper "$WALL_DIR/$choice"
+    fi
+}
+
+main() {
+    if [ "$#" -lt 1 ]; then
+        usage >&2
+        exit 1
+    fi
+
+    case "$1" in
+        -h|--help)
+            usage
+            ;;
+        --default-purple)
+            apply_default_purple
+            ;;
+        --restore)
+            restore_theme
+            ;;
+        --pick)
+            pick_wallpaper
+            ;;
+        -*)
+            echo "set-wall: unknown option: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            apply_wallpaper "$1"
+            ;;
+    esac
+}
+
+main "$@"

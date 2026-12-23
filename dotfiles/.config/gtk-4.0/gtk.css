@@ -1,0 +1,80 @@
+/* GTK4 / libadwaita flat matte overrides (0px sharp corners) */
+@import url("colors.css");
+
+window,
+headerbar,
+popover,
+popover > contents,
+popover > arrow,
+button,
+entry,
+spinbutton,
+dropdown,
+listview,
+listview > row,
+navigation-sidebar,
+navigation-sidebar > row,
+.card,
+toast,
+tooltip,
+tooltip.background,
+scrollbar,
+scrollbar slider {
+    border-radius: 0px;
+}
+
+window,
+window.background {
+    background-color: @rice_bg;
+    color: @rice_fg;
+}
+
+headerbar {
+    background-color: @rice_surface;
+    color: @rice_fg;
+    border-bottom: 1px solid @rice_border;
+    box-shadow: none;
+}
+
+popover > contents,
+tooltip.background {
+    background-color: @rice_surface;
+    color: @rice_fg;
+    border: 1px solid @rice_border;
+    box-shadow: none;
+}
+
+button,
+entry {
+    background-color: @rice_surface;
+    color: @rice_fg;
+    border: 1px solid @rice_border;
+    box-shadow: none;
+}
+
+button:hover {
+    background-color: @rice_hi;
+}
+
+button:checked,
+button.suggested-action {
+    background-color: @rice_accent;
+    color: @rice_bg;
+    border-color: @rice_accent;
+}
+
+entry:focus-within {
+    border-color: @rice_accent;
+}
+
+listview > row:selected,
+navigation-sidebar > row:selected {
+    background-color: @rice_accent;
+    color: @rice_bg;
+}
+
+scrollbar slider {
+    min-width: 6px;
+    min-height: 6px;
+    background-color: @rice_hi;
+}
